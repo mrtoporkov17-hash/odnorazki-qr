@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Рулетка ODNORAZKI</title>
+<style>
+body {
+  margin:0;
+  font-family:'Arial', sans-serif;
+  background:#111;
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  min-height:100vh;
+  text-align:center;
+  padding:20px;
+}
+h1 {
+  margin:10px 0;
+  font-size:2rem;
+  color:#ffcc00;
+  text-shadow: 2px 2px 5px #000;
+}
+.logo img {
+  max-width:200px;
+  margin-bottom:10px;
+}
+#canvasContainer {
+  position:relative;
+  width:400px;
+  height:400px;
+  margin:20px auto;
+}
+.arrow {
+  width:0;
+  height:0;
+  border-left:15px solid transparent;
+  border-right:15px solid transparent;
+  border-top:30px solid #ff0000;
+  position:absolute;
+  top:-30px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:10;
+  filter: drop-shadow(0 0 5px #fff);
+}
+#spinBtn {
+  padding:15px 30px;
+  font-size:1.2rem;
+  font-weight:bold;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  background:linear-gradient(45deg,#ffcc00,#ff9900);
+  color:#000;
+  box-shadow:0 5px 15px rgba(0,0,0,0.4);
+  transition:0.3s;
+  margin-top:15px;
+}
+#spinBtn:hover {
+  transform:scale(1.05);
+  background:linear-gradient(45deg,#ffdd33,#ffaa00);
+}
+.result {
+  margin-top:20px;
+  font-size:1.2rem;
+  font-weight:bold;
+  border:2px dashed #fff;
+  padding:15px 20px;
+  display:none;
+  border-radius:10px;
+  background:rgba(255,255,255,0.05);
+  min-width:250px;
+}
+.note {
+  margin-top:10px;
+  font-size:0.9rem;
+  color:#ccc;
+}
+a.tg-btn {
+  display:inline-block;
+  margin-top:20px;
+  padding:12px 20px;
+  background:#0088cc;
+  color:#fff;
+  text-decoration:none;
+  font-weight:bold;
+  border-radius:8px;
+  transition:0.3s;
+}
+a.tg-btn:hover {
+  background:#00aaff;
+}
+footer {
+  margin-top:auto;
+  font-size:0.9rem;
+  color:#777;
+}
+</style>
+</head>
+<body>
+
+<div class="logo">
+  <img src="logo.png" alt="Логотип ODNORAZKI">
+</div>
+<h1>Рулетка ODNORAZKI 🎰</h1>
+
+<div id="canvasContainer">
+  <div class="arrow"></div>
+  <canvas id="wheelCanvas" width="400" height="400"></canvas>
+</div>
+
+<button id="spinBtn">Крутить рулетку</button>
+<div id="prize" class="result"></div>
+<p class="note" id="note"></p>
+
+<a href="https://t.me/odnorazki_channel" target="_blank" class="tg-btn">🔥 Забрать приз в Telegram</a>
+
+<footer>📍 ODNORAZKI — Москва, ул. Золотошвейная, 9</footer>
+
+<script src="TweenMax.min.js"></script>
+<script src="Winwheel.min.js"></script>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbw_gY7AThYN5nz44X7CwoLWcNoEBni-Rri4JFuYSltk1hR1pNV6kcP9tMvIuvSYhGww/exec"; // замените на свой Apps Script URL
+
+// Сегменты рулетки с ч/б чередованием
+const segments = [
+  {'fillStyle':'#ffffff','text':'Скидка 10%','textFillStyle':'#000'},
+  {'fillStyle':'#000000','text':'Скидка 20%','textFillStyle':'#fff'},
+  {'fillStyle':'#ffffff','text':'Электронная сигарета','textFillStyle':'#000','textFontSize':12},
+  {'fillStyle':'#000000','text':'Жидкость','textFillStyle':'#fff'},
+  {'fillStyle':'#ffffff','text':'Напиток','textFillStyle':'#000'},
+  {'fillStyle':'#000000','text':'Мерч','textFillStyle':'#fff'},
+  {'fillStyle':'#ffffff','text':'1000 баллов','textFillStyle':'#000'},
+  {'fillStyle':'#000000','text':'500 баллов','textFillStyle':'#fff'}
+];
+
+// Создаём колесо
+let wheel = new Winwheel({
+  'canvasId': 'wheelCanvas',
+  'numSegments': segments.length,
+  'segments': segments,
+  'textFontSize': 14,
+  'outerRadius': 180,
+  'lineWidth': 2,
+  'animation': {
+    'type': 'spinToStop',
+    'duration': 5,
+    'spins': 8,
+    'callbackFinished': onWheelStop
+  }
+});
+
+// Проверка LocalStorage
+if(localStorage.getItem("wonPromo") && localStorage.getItem("wonPrize")) {
+  showPrize(localStorage.getItem("wonPrize"), localStorage.getItem("wonPromo"));
+  document.getElementById("spinBtn").disabled = true;
+}
+
+// Кнопка кручения
+document.getElementById("spinBtn").addEventListener("click", function(){
+  wheel.startAnimation();
+  this.disabled = true;
+});
+
+// После остановки рулетки
+function onWheelStop(indicatedSegment) {
+  const prizeText = indicatedSegment.text;
+  // Отправляем приз в Google Script, чтобы получить промокод
+  fetch(`${API_URL}?prize=${encodeURIComponent(prizeText)}`)
+    .then(res => res.json())
+    .then(data => {
+      if(data.code){
+        localStorage.setItem("wonPromo", data.code);
+        localStorage.setItem("wonPrize", prizeText);
+        showPrize(prizeText, data.code);
+      } else {
+        alert(data.error);
+        document.getElementById("spinBtn").disabled = false;
+      }
+    })
+    .catch(err => {
+      alert("Ошибка, попробуйте позже");
+      document.getElementById("spinBtn").disabled = false;
+    });
+}
+
+// Показываем результат
+function showPrize(prize, code){
+  const prizeDiv = document.getElementById("prize");
+  prizeDiv.style.display = "block";
+  let extra = "";
+  if(prize.includes("Скидка") || prize.includes("балл")) {
+    extra = " (не распространяется на обычные сигареты)";
+  }
+  prizeDiv.textContent = `🎁 Твой приз: ${prize}${extra} | Код: ${code}`;
+  document.getElementById("note").textContent = "⚡ Сохрани этот промокод и предъяви в магазине";
+}
+</script>
+
+</body>
+</html>
